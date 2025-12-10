@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ChatWebsite</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Minimal, self-contained styles for the demo chat UI */
+        :root{--primary:#128C7E;--dark:#075E54;--muted:#667781}
+        *{box-sizing:border-box}
+        html,body{height:100%;margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:#3b4a54}
+        .wrap{width:96%;max-width:1100px;height:92vh;margin:24px auto;background:#fff;border-radius:10px;display:flex;overflow:hidden;box-shadow:0 12px 30px rgba(0,0,0,.25)}
+
+        /* Login page (centered) */
+        .login-area{flex:1;background:linear-gradient(135deg,var(--primary) 0%,var(--dark) 100%);color:#fff;display:flex;align-items:center;justify-content:center;padding:32px}
+        .login-card{background:#fff;color:#333333;padding:28px;border-radius:10px;width:100%;max-width:420px;box-shadow:0 8px 18px rgba(0,0,0,.15)}
+        .login-card h2{color:var(--dark);margin:0 0 16px;font-size:22px}
+        .login-card input{width:100%;padding:12px;border:1px solid #ddd;border-radius:8px;margin:8px 0;font-size:15px}
+        .login-card button{width:100%;padding:12px;background:var(--primary);color:#fff;border:0;border-radius:8px;font-weight:600;cursor:pointer}
+
+        /* Main chat UI */
+        .main-ui{display:flex;flex:1;height:100%;width:100%}
+        .sidebar{width:320px;background:#f6f8f9;border-right:1px solid #e6eaec;display:flex;flex-direction:column}
+        .sidebar .profile{display:flex;align-items:center;padding:16px;gap:12px}
+        .avatar{width:48px;height:48px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+        .sidebar .search{padding:10px 16px}
+        .sidebar .search input{width:100%;padding:10px;border-radius:20px;border:1px solid #e1e6e8}
+        .contacts{flex:1;overflow:auto}
+        .contact{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid #eef2f4;cursor:pointer}
+        .contact:hover{background:#eef4f4}
+        .contact .c-avatar{width:44px;height:44px;border-radius:50%;background:#bfeee0;color:#075E54;display:flex;align-items:center;justify-content:center;font-weight:700;margin-right:12px}
+        .contact .meta{flex:1}
+        .contact .meta .name{font-weight:600}
+        .contact .meta .preview{color:var(--muted);font-size:13px}
+        .contact .time{font-size:12px;color:var(--muted)}
+        
+        /* Actions buttons styles */
+        .actions{padding:8px 16px;display:flex;gap:8px}
+        .action-btn{flex:1;padding:8px;border:none;border-radius:8px;background:var(--primary);color:#fff;cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px}
+        .action-btn:hover{background:var(--dark)}
+        .action-btn i{font-size:14px}
+
+        /* Group styles */
+        .group-avatar{background:#65c481 !important}
+        .contact-checkbox{width:20px;height:20px;margin-right:12px}
+        .selected-contacts{margin-top:12px;padding:8px;background:#f5f5f5;border-radius:6px;max-height:100px;overflow-y:auto}
+        .selected-contact{display:inline-block;background:#e0e0e0;padding:4px 8px;border-radius:12px;margin:4px;font-size:12px}
+        .selected-contact i{margin-left:6px;cursor:pointer}
+
+        .chat-area{flex:1;display:flex;flex-direction:column;background:linear-gradient(180deg,#efeae2 0%, #fff 100%)}
+        .chat-head{padding:12px 18px;background:#f7f9f9;border-bottom:1px solid #e6eaec;display:flex;align-items:center;gap:12px}
+        .chat-head .name{font-weight:700}
+        .messages{flex:1;padding:20px 18px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+        .msg{max-width:68%;padding:10px 12px;border-radius:12px;word-wrap:break-word}
+        .sent{align-self:flex-end;background:#d9fdd3}
+        .recv{align-self:flex-start;background:#fff}
+        .time{font-size:12px;color:var(--muted);margin-top:6px;text-align:right}
+        .chat-compose{display:flex;padding:12px;gap:8px;border-top:1px solid #e6eaec;background:#f7f9f9}
+        .chat-compose input{flex:1;padding:10px 12px;border-radius:999px;border:1px solid #e1e6e8}
+        .chat-compose button{padding:10px 14px;border-radius:8px;background:var(--primary);color:#fff;border:0}
+
+        /* File sharing styles */
+        .file-button{padding:8px;cursor:pointer;color:var(--dark)}
+        .file-button:hover{color:var(--primary)}
+        .mic-button{padding:8px;cursor:pointer;color:var(--dark);border:none;background:transparent}
+        .mic-button.active{color:#e74c3c}
+        .file-preview{padding:10px;background:#f7f9f9;border-top:1px solid #e6eaec;display:flex;align-items:center;justify-content:space-between}
+        .file-info{display:flex;align-items:center;gap:10px}
+        .file-info i{color:var(--primary)}
+        .cancel-upload{background:none;border:none;color:var(--muted);cursor:pointer;padding:4px}
+        .cancel-upload:hover{color:#333}
+        .file-attachment{display:flex;align-items:center;gap:10px;padding:8px 12px;background:rgba(255,255,255,.8);border-radius:6px;margin-top:4px}
+        .file-attachment i{font-size:1.2em;color:var(--primary)}
+        .file-attachment .file-name{word-break:break-all;font-size:.9em}
+        .file-download{color:var(--primary);text-decoration:none}
+        .file-download:hover{text-decoration:underline}
+
+        /* profile modal simple */
+        .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.35)}
+        .modal .box{background:#fff;padding:18px;border-radius:10px;width:360px}
+        .modal .row{margin:8px 0}
+
+        @media (max-width:800px){.sidebar{width:100%;height:40%;order:2}.chat-area{order:1}}
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <!-- Login area (initially visible) -->
+        <div class="login-area" id="loginArea">
+            <div class="login-card">
+                <h2>Chat Web — Login</h2>
+                <input id="username" placeholder="Username" />
+                <input id="password" type="password" placeholder="Password" />
+                <button id="loginBtn">Login</button>
+                <p style="margin-top:10px;font-size:13px;color:#666">Demo: any credentials accepted. After login you can use the UI (no server required).</p>
+            </div>
+        </div>
+
+        <!-- Main chat UI (hidden until login) -->
+        <div class="main-ui" id="mainUI" style="display:none">
+            <div class="sidebar">
+                <div class="profile">
+                    <div class="avatar" id="myAvatar">U</div>
+                    <div>
+                        <div id="myName">User</div>
+                        <div style="font-size:13px;color:var(--muted)">Online</div>
+                    </div>
+                    <div style="margin-left:auto;display:flex;gap:8px">
+                        <button id="editProfileBtn" title="Edit profile" style="border:0;background:transparent;cursor:pointer;color:var(--muted)"><i class="fa fa-gear"></i></button>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button id="addContactBtn" class="action-btn">
+                        <i class="fas fa-user-plus"></i> Add Contact
+                    </button>
+                    <button id="createGroupBtn" class="action-btn">
+                        <i class="fas fa-users"></i> Create Group
+                    </button>
+                </div>
+                <div class="search"><input id="contactSearch" placeholder="Search contacts" /></div>
+                <div class="contacts" id="contacts"></div>
+            </div>
+
+            <div class="chat-area">
+                <div class="chat-head">
+                    <div class="c-avatar" id="currentAvatar">C</div>
+                    <div class="name" id="currentName">Select a contact</div>
+                    <div style="margin-left:auto;display:flex;gap:12px;align-items:center">
+                        <i class="fas fa-phone" id="callBtn" title="Call" style="cursor:pointer;color:var(--muted)"></i>
+                        <i class="fas fa-video" id="videoCallBtn" title="Video Call" style="cursor:pointer;color:var(--muted)"></i>
+                    </div>
+                </div>
+                <div class="messages" id="messages">
+                    <div style="color:#7a7a7a">No conversation yet — pick a contact.</div>
+                </div>
+                <div class="chat-compose">
+                    <label for="fileInput" class="file-button">
+                        <i class="fas fa-paperclip"></i>
+                        <input type="file" id="fileInput" style="display:none" onchange="handleFileSelect(event)">
+                    </label>
+                        <button id="micBtn" class="mic-button" title="Voice input (start/stop)">
+                            <i class="fas fa-microphone"></i>
+                        </button>
+                    <input id="messageInput" placeholder="Type a message" disabled />
+                    <button id="sendBtn" disabled>Send</button>
+                </div>
+                <div id="filePreview" class="file-preview" style="display:none">
+                    <div class="file-info"></div>
+                    <button onclick="cancelFileUpload()" class="cancel-upload"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Contact Modal -->
+    <div class="modal" id="addContactModal">
+        <div class="box">
+            <h3>Add New Contact</h3>
+            <div class="row">
+                <label>Name</label>
+                <input id="newContactName" style="width:100%;padding:8px;margin-top:6px;border:1px solid #ddd;border-radius:6px"/>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+                <button onclick="hideModal('addContactModal')">Cancel</button>
+                <button onclick="addNewContact()" style="background:var(--primary);color:#fff">Add</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Group Modal -->
+    <div class="modal" id="createGroupModal">
+        <div class="box">
+            <h3>Create Group Chat</h3>
+            <div class="row">
+                <label>Group Name</label>
+                <input id="groupName" style="width:100%;padding:8px;margin-top:6px;border:1px solid #ddd;border-radius:6px"/>
+            </div>
+            <div class="row">
+                <label>Select Members</label>
+                <div id="contactsList" style="margin-top:8px;max-height:200px;overflow-y:auto"></div>
+                <div id="selectedContacts" class="selected-contacts"></div>
+            </div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+                <button onclick="hideModal('createGroupModal')">Cancel</button>
+                <button onclick="createGroup()" style="background:var(--primary);color:#fff">Create</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Profile Modal -->
+    <div class="modal" id="profileModal">
+        <div class="box">
+            <h3>Edit profile</h3>
+            <div class="row"><label>Display name</label><input id="profileName" style="width:100%;padding:8px;margin-top:6px;border:1px solid #ddd;border-radius:6px"/></div>
+            <div class="row"><label>Status</label><input id="profileStatus" style="width:100%;padding:8px;margin-top:6px;border:1px solid #ddd;border-radius:6px"/></div>
+            <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+                <button id="profileCancel">Cancel</button>
+                <button id="profileSave" style="background:var(--primary);color:#fff;border:0;padding:8px 12px;border-radius:6px">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // Wrap everything to run after DOM is ready
+    document.addEventListener('DOMContentLoaded', () => {
+        // Demo data and UI logic — single-file front-end chat demo
+        const demoContacts = [
+            { id: 1, name: 'John Doe', preview: 'Hey, how are you?', time: '10:30', avatar: null },
+            { id: 2, name: 'Jane Smith', preview: 'See you tomorrow!', time: '09:12', avatar: null },
+            { id: 3, name: 'Alice Johnson', preview: 'Thanks!', time: 'Yesterday', avatar: null },
+            { id: 4, name: 'David Brown', preview: 'Let\'s catch up soon!', time: '11:45', avatar: null },
+            { id: 5, name: 'Emma Wilson', preview: 'The project looks great', time: 'Yesterday', avatar: null },
+            { id: 6, name: 'Frank Miller', preview: 'Can we discuss tomorrow?', time: '13:20', avatar: null },
+            { id: 7, name: 'Grace Taylor', preview: 'Thanks for your help!', time: '10:00', avatar: null },
+            { id: 8, name: 'Henry Clark', preview: 'See you at the meeting', time: 'Yesterday', avatar: null }
+        ];
+
+        let currentUser = { username: '', displayName: '', avatar: '' };
+        let currentContactId = null;
+        const history = {}; // map contactId -> messages array
+        let voiceSendPending = false;
+
+        // helpers
+        function el(tag, attrs={}, html='') { 
+            const e=document.createElement(tag); 
+            for(const k in attrs) {
+                if (k === 'class') e.className = attrs[k];
+                else e.setAttribute(k, attrs[k]);
+            }
+            if(html) e.innerHTML=html; 
+            return e;
+        }
+
+        function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+        // render contacts
+        function renderContacts(filter=''){
+            const container = document.getElementById('contacts'); container.innerHTML='';
+            demoContacts.filter(c => c.name.toLowerCase().includes(filter.toLowerCase())).forEach(c => {
+                const div = el('div',{class:'contact','data-id':c.id});
+                div.addEventListener('click',()=>openChat(c.id));
+                const avat = el('div',{class:'c-avatar'}, (c.name||'?').charAt(0));
+                const meta = el('div',{class:'meta'});
+                meta.innerHTML = <div class="name">${escapeHtml(c.name)}</div><div class="preview">${escapeHtml(c.preview)}</div>;
+                const time = el('div',{class:'time'}, c.time);
+                div.appendChild(avat); div.appendChild(meta); div.appendChild(time);
+                container.appendChild(div);
+            });
+            // highlight if a contact is active
+            Array.from(document.querySelectorAll('.contact')).forEach(elm => elm.classList.remove('active'));
+            if (currentContactId !== null) {
+                const sel = document.querySelector(.contact[data-id="${currentContactId}"]);
+                if (sel) sel.classList.add('active');
+            }
+        }
+
+        // open chat with contact
+        function openChat(contactId){
+            currentContactId = contactId;
+            const contact = demoContacts.find(d=>d.id===contactId);
+            if (!contact) return;
+            document.getElementById('currentName').textContent = contact.name;
+            document.getElementById('currentAvatar').textContent = contact.name.charAt(0);
+            document.getElementById('messageInput').disabled = false;
+            document.getElementById('sendBtn').disabled = false;
+            renderMessages(contactId);
+            // highlight
+            Array.from(document.querySelectorAll('.contact')).forEach(el=>el.classList.remove('active'));
+            const sel = document.querySelector(.contact[data-id="${contactId}"]); if(sel) sel.classList.add('active');
+        }
+
+        // render messages
+        function renderMessages(contactId){
+            const msgs = history[contactId]||[];
+            const container = document.getElementById('messages'); container.innerHTML='';
+            if(msgs.length===0){ container.innerHTML='<div style="color:#7a7a7a">No messages yet. Say hello!</div>'; return }
+            msgs.forEach(m=>{
+                const d = el('div',{class:'msg '+(m.fromMe? 'sent':'recv')});
+                const voiceMarker = m.viaVoice ? '<span style="font-size:11px;color:#666;margin-left:6px">(voice)</span>' : '';
+                d.innerHTML = <div>${m.text ? m.text : ''}${voiceMarker}</div><div class='time'>${m.time}</div>;
+                container.appendChild(d);
+            });
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // File handling functionality
+        let selectedFile = null;
+
+        function handleFileSelect(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            selectedFile = file;
+            const filePreview = document.getElementById('filePreview');
+            const fileInfo = filePreview.querySelector('.file-info');
+            
+            fileInfo.innerHTML = `
+                <i class="fas fa-file"></i>
+                <span class="file-name">${escapeHtml(file.name)}</span>
+                <span> (${formatFileSize(file.size)})</span>
+            `;
+            
+            filePreview.style.display = 'flex';
+        }
+
+        function cancelFileUpload() {
+            selectedFile = null;
+            const filePreview = document.getElementById('filePreview');
+            filePreview.style.display = 'none';
+            const fi = document.getElementById('fileInput');
+            if (fi) fi.value = '';
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k)) || 0;
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+
+        function downloadFile(fileName) {
+            alert(Downloading ${fileName}\nNote: This is a demo feature. In a real application, this would download the actual file.);
+        }
+
+        // send message (local demo)
+        function sendMessage(){
+            const input = document.getElementById('messageInput');
+            const txt = input.value.trim();
+            
+            if((!txt && !selectedFile) || !currentContactId) {
+                // reset voice flag if no send occurred
+                voiceSendPending = false;
+                return;
+            }
+            
+            input.value = '';
+            const now = new Date(); 
+            const time = now.getHours().toString().padStart(2,'0')+':'+now.getMinutes().toString().padStart(2,'0');
+            history[currentContactId] = history[currentContactId]||[];
+            
+            let messageContent = '';
+            
+            if(selectedFile) {
+                messageContent += `
+                    <div class="file-attachment">
+                        <i class="fas fa-file"></i>
+                        <div class="file-info">
+                            <div class="file-name">${escapeHtml(selectedFile.name)}</div>
+                            <div class="file-size">${formatFileSize(selectedFile.size)}</div>
+                        </div>
+                        <a href="#" class="file-download" onclick="downloadFile('${escapeHtml(selectedFile.name)}')">
+                            <i class="fas fa-download"></i>
+                        </a>
+                    </div>`;
+                cancelFileUpload();
+            }
+            
+            if(txt) {
+                // escape text when rendering later; here we store plain text for simplicity
+                messageContent += escapeHtml(txt);
+            }
+            
+            // include viaVoice marker when appropriate
+            history[currentContactId].push({text:messageContent,time:time,fromMe:true, viaVoice: !!voiceSendPending});
+            // reset voice flag after sending
+            voiceSendPending = false;
+            renderMessages(currentContactId);
+        }
+
+        // login
+        document.getElementById('loginBtn').addEventListener('click',()=>{
+            const u = document.getElementById('username').value.trim();
+            if(!u) return alert('Enter a username');
+            currentUser.username = u; currentUser.displayName = u; currentUser.avatar = u.charAt(0).toUpperCase();
+            document.getElementById('myAvatar').textContent = currentUser.avatar; document.getElementById('myName').textContent = currentUser.displayName;
+            document.getElementById('loginArea').style.display='none'; document.getElementById('mainUI').style.display='flex';
+            renderContacts();
+        });
+
+        // search
+        document.getElementById('contactSearch').addEventListener('input',(e)=>renderContacts(e.target.value));
+
+        // send button
+        document.getElementById('sendBtn').addEventListener('click',sendMessage);
+        document.getElementById('messageInput').addEventListener('keypress',function(e){ if(e.key==='Enter') sendMessage(); });
+
+        // profile modal
+        const modal = document.getElementById('profileModal');
+        document.getElementById('editProfileBtn').addEventListener('click',()=>{
+            document.getElementById('profileName').value = currentUser.displayName || '';
+            document.getElementById('profileStatus').value = 'Online';
+            modal.style.display='flex';
+        });
+        document.getElementById('profileCancel').addEventListener('click',()=> modal.style.display='none');
+        document.getElementById('profileSave').addEventListener('click',()=>{
+            currentUser.displayName = document.getElementById('profileName').value || currentUser.username;
+            document.getElementById('myName').textContent = currentUser.displayName;
+            modal.style.display='none';
+        });
+
+        // UI helpers
+        function showModal(id) {
+            const node = document.getElementById(id);
+            if (node) { node.classList.add('show'); node.style.display = 'flex'; }
+        }
+
+        function hideModal(id) {
+            const node = document.getElementById(id);
+            if (node) { node.classList.remove('show'); node.style.display = 'none'; }
+        }
+
+        // Group and contact management
+        let selectedGroupContacts = new Set();
+
+        function showAddContact() {
+            showModal('addContactModal');
+        }
+
+        function showCreateGroup() {
+            selectedGroupContacts.clear();
+            const contactsList = document.getElementById('contactsList');
+            contactsList.innerHTML = '';
+            
+            demoContacts.forEach(c => {
+                if (!c.isGroup) {  // Only show regular contacts, not groups
+                    const div = document.createElement('div');
+                    div.style.padding = '8px';
+                    div.innerHTML = `
+                        <label style="display:flex;align-items:center">
+                            <input type="checkbox" class="contact-checkbox" value="${c.id}">
+                            ${escapeHtml(c.name)}
+                        </label>`;
+                    const checkbox = div.querySelector('input');
+                    checkbox.addEventListener('change', (ev) => {
+                        if (ev.target.checked) selectedGroupContacts.add(c.id);
+                        else selectedGroupContacts.delete(c.id);
+                        updateSelectedContacts();
+                    });
+                    contactsList.appendChild(div);
+                }
+            });
+            
+            showModal('createGroupModal');
+            updateSelectedContacts();
+        }
+
+        function toggleGroupContact(id, name) {
+            if (selectedGroupContacts.has(id)) {
+                selectedGroupContacts.delete(id);
+            } else {
+                selectedGroupContacts.add(id);
+            }
+            updateSelectedContacts();
+        }
+
+        function updateSelectedContacts() {
+            const container = document.getElementById('selectedContacts');
+            container.innerHTML = '';
+            
+            selectedGroupContacts.forEach(id => {
+                const contact = demoContacts.find(c => c.id === id);
+                if (contact) {
+                    const span = document.createElement('span');
+                    span.className = 'selected-contact';
+                    span.innerHTML = `
+                        ${escapeHtml(contact.name)}
+                        <i class="fas fa-times" style="margin-left:6px;cursor:pointer"></i>`;
+                    span.querySelector('i').addEventListener('click', () => {
+                        selectedGroupContacts.delete(id);
+                        // uncheck the corresponding checkbox if present
+                        const cb = document.querySelector(#contactsList input[value="${id}"]);
+                        if (cb) cb.checked = false;
+                        updateSelectedContacts();
+                    });
+                    container.appendChild(span);
+                }
+            });
+        }
+
+        function addNewContact() {
+            const name = document.getElementById('newContactName').value.trim();
+            if (!name) return;
+            
+            const id = Math.max(...demoContacts.map(c => c.id)) + 1;
+            const newContact = {
+                id,
+                name,
+                preview: 'New contact added',
+                time: 'Just now',
+                avatar: null
+            };
+            
+            demoContacts.push(newContact);
+            renderContacts();
+            hideModal('addContactModal');
+            document.getElementById('newContactName').value = '';
+        }
+
+        function createGroup() {
+            const name = document.getElementById('groupName').value.trim();
+            if (!name || selectedGroupContacts.size < 2) {
+                alert('Please enter a group name and select at least 2 members');
+                return;
+            }
+            
+            const id = Math.max(...demoContacts.map(c => c.id)) + 1;
+            const members = Array.from(selectedGroupContacts).map(id => 
+                demoContacts.find(c => c.id === id).name
+            );
+            
+            const newGroup = {
+                id,
+                name,
+                preview: ${members.length} members,
+                time: 'Just now',
+                avatar: null,
+                isGroup: true,
+                members
+            };
+            
+            demoContacts.push(newGroup);
+            renderContacts();
+            hideModal('createGroupModal');
+            document.getElementById('groupName').value = '';
+            selectedGroupContacts.clear();
+            updateSelectedContacts();
+        }
+
+        // initialize small demo
+        renderContacts();
+
+        // --- Call demo handlers for java.html ---
+        let callTimer = null;
+        let callStart = null;
+
+        function makeCall() {
+            if (!currentContactId) { alert('Select a contact to call'); return; }
+            const contact = demoContacts.find(c=>c.id===currentContactId);
+            showCallModal(contact.name, false);
+        }
+
+        function makeVideoCall() {
+            if (!currentContactId) { alert('Select a contact to call'); return; }
+            const contact = demoContacts.find(c=>c.id===currentContactId);
+            showCallModal(contact.name, true);
+        }
+
+        function showCallModal(contactName, isVideo){
+            let modal = document.getElementById('callModal');
+            if (!modal) {
+                modal = document.createElement('div');
+                modal.id = 'callModal';
+                modal.style.position = 'fixed'; modal.style.inset = '0'; modal.style.display = 'flex';
+                modal.style.alignItems = 'center'; modal.style.justifyContent = 'center';
+                modal.style.background = 'rgba(0,0,0,0.45)';
+                modal.innerHTML = `
+                    <div style="background:#fff;padding:20px;border-radius:10px;min-width:320px;max-width:420px;text-align:center">
+                        <div style="font-size:18px;font-weight:700;margin-bottom:6px">Calling ${escapeHtml(contactName)}</div>
+                        <div id="callType" style="color:#666;margin-bottom:12px">${isVideo? 'Video call' : 'Audio call'}</div>
+                        <div id="callTimer" style="font-size:14px;color:#333;margin-bottom:16px">Connecting...</div>
+                        <div style="display:flex;gap:10px;justify-content:center">
+                            <button id="endCallBtn" style="background:#e74c3c;color:#fff;border:0;padding:10px 14px;border-radius:8px">End</button>
+                        </div>
+                    </div>
+                `;
+                document.body.appendChild(modal);
+                modal.querySelector('#endCallBtn').addEventListener('click', endCall);
+            } else {
+                document.getElementById('callType').textContent = isVideo ? 'Video call' : 'Audio call';
+                document.getElementById('callTimer').textContent = 'Connecting...';
+                modal.style.display = 'flex';
+            }
+            // start simulated timer
+            clearCallTimer(); callStart = Date.now(); setTimeout(startCallTimer, 1200);
+        }
+
+        function startCallTimer(){
+            const timerEl = document.getElementById('callTimer'); if(!timerEl) return;
+            callStart = Date.now(); callTimer = setInterval(()=>{
+                const diff = Date.now()-callStart; const s = Math.floor(diff/1000)%60; const m = Math.floor(diff/60000);
+                timerEl.textContent = (m<10? '0'+m : m) + ':' + (s<10? '0'+s : s);
+            },500);
+        }
+
+        function clearCallTimer(){ if(callTimer){ clearInterval(callTimer); callTimer=null; } }
+
+        function endCall(){ const modal=document.getElementById('callModal'); if(modal) modal.style.display='none'; clearCallTimer(); }
+
+        // wire icons if present
+        const callIcon = document.getElementById('callBtn'); if(callIcon) callIcon.addEventListener('click', makeCall);
+        const videoIcon = document.getElementById('videoCallBtn'); if(videoIcon) videoIcon.addEventListener('click', makeVideoCall);
+
+        // --- Voice to Text (Web Speech API) ---
+        let recognition = null;
+        let recognizing = false;
+        const micBtn = document.getElementById('micBtn');
+        const messageInput = document.getElementById('messageInput');
+
+        function initSpeechRecognition() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) {
+                micBtn.style.display = 'none';
+                return;
+            }
+
+            recognition = new SpeechRecognition();
+            recognition.continuous = false; // short dictation
+            recognition.interimResults = true;
+            recognition.lang = 'en-US';
+
+            let sessionFinalText = '';
+
+            recognition.onstart = () => {
+                recognizing = true;
+                micBtn.classList.add('active');
+                micBtn.title = 'Listening... Click to stop';
+                // ensure message input enabled
+                messageInput.disabled = false;
+                messageInput.focus();
+            };
+
+            recognition.onerror = (event) => {
+                console.warn('Speech recognition error', event.error);
+                // Stop on error
+                stopRecognition();
+            };
+
+            recognition.onend = () => {
+                recognizing = false;
+                micBtn.classList.remove('active');
+                micBtn.title = 'Voice input (start/stop)';
+                // if we collected final transcript, send it as a message
+                if (sessionFinalText && sessionFinalText.trim()) {
+                    // put text into input then send
+                    messageInput.value = sessionFinalText.trim();
+                    // mark that this send is via voice
+                    voiceSendPending = true;
+                    // if no contact selected, auto-select the first available contact (prefer non-group)
+                    if (!currentContactId) {
+                        const first = demoContacts.find(c => !c.isGroup) || demoContacts[0];
+                        if (first) {
+                            openChat(first.id);
+                        }
+                    }
+                    // attempt to send if a contact is selected
+                    if (currentContactId) {
+                        sendMessage();
+                    }
+                }
+                // restore placeholder and clear session buffer
+                messageInput.placeholder = 'Type a message';
+                sessionFinalText = '';
+            };
+
+            recognition.onresult = (event) => {
+                let fullTranscript = '';
+                for (let i = event.resultIndex; i < event.results.length; ++i) {
+                    const res = event.results[i];
+                    fullTranscript += res[0].transcript;
+                }
+                // Show live transcript in the text area
+                messageInput.value = fullTranscript;
+                // If final, also update sessionFinalText
+                if (event.results[event.results.length - 1].isFinal) {
+                    sessionFinalText = fullTranscript.trim();
+                }
+            };
+        }
+
+        function startRecognition() {
+            if (!recognition) return;
+            try { recognition.start(); } catch(e) { console.warn('recognition.start failed', e); }
+        }
+
+        function stopRecognition() {
+            if (!recognition) return;
+            try { recognition.stop(); } catch(e) { console.warn('recognition.stop failed', e); }
+        }
+
+        micBtn.addEventListener('click', () => {
+            if (!recognition) return;
+            if (recognizing) {
+                stopRecognition();
+            } else {
+                startRecognition();
+            }
+        });
+
+        // initialize speech recognition if available
+        initSpeechRecognition();
+
+        // expose a few functions used by inline handlers
+        window.showAddContact = showAddContact;
+        window.showCreateGroup = showCreateGroup;
+        window.handleFileSelect = handleFileSelect;
+        window.cancelFileUpload = cancelFileUpload;
+        window.addNewContact = addNewContact;
+        window.createGroup = createGroup;
+        window.toggleGroupContact = toggleGroupContact;
+    });
+    </script>
+</body>
+</html>
